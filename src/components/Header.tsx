@@ -1,5 +1,12 @@
 import { Link, useLocation } from "react-router-dom";
-import { Settings, Star, LogOut, ArrowUpRight, BookOpen } from "lucide-react";
+import {
+  Settings,
+  Star,
+  LogOut,
+  ArrowUpRight,
+  BookOpen,
+  Library,
+} from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,17 +37,25 @@ export function Header() {
               <BookOpen size={15} />
               책장
             </Link>
-            {
-              <Link
-                to="/favorites"
-                className={
-                  ["/likes", "/favorites"].includes(pathname) ? "active" : ""
-                }
-              >
-                <Star size={15} />
-                즐겨찾기
-              </Link>
-            }
+            <Link
+              to="/ai-shelf"
+              className={pathname.startsWith("/ai-shelf") ? "active" : ""}
+              aria-current={
+                pathname.startsWith("/ai-shelf") ? "page" : undefined
+              }
+            >
+              <Library size={15} />
+              AI 요약 책장
+            </Link>
+            <Link
+              to="/favorites"
+              className={
+                ["/likes", "/favorites"].includes(pathname) ? "active" : ""
+              }
+            >
+              <Star size={15} />
+              즐겨찾기
+            </Link>
             <Link
               to="/admin"
               className={

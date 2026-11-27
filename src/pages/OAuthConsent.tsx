@@ -5,18 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 
-type OAuthNamespace = {
-  getAuthorizationDetails: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
-  approveAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
-  denyAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
+type ConsentResponse = {
+  client?: { name?: string };
+  redirect_url?: string;
+  redirect_to?: string;
 };
 
-const oauth = (supabase.auth as unknown as { oauth: OAuthNamespace }).oauth;
+const oauth = supabase.auth.oauth;
 
 export default function OAuthConsent() {
   const [params] = useSearchParams();
   const authorizationId = params.get("authorization_id") ?? "";
-  const [details, setDetails] = useState<any>(null);
+  const [details, setDetails] = useState<ConsentResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -33,12 +33,13 @@ export default function OAuthConsent() {
       const { data, error } = await oauth.getAuthorizationDetails(authorizationId);
       if (!active) return;
       if (error) return setError(error.message);
-      const immediate = data?.redirect_url ?? data?.redirect_to;
-      if (immediate && !data?.client) {
+      const response: ConsentResponse = data;
+      const immediate = response?.redirect_url ?? response?.redirect_to;
+      if (immediate && !response?.client) {
         window.location.href = immediate;
         return;
       }
-      setDetails(data);
+      setDetails(response);
     })();
     return () => {
       active = false;
@@ -54,7 +55,8 @@ export default function OAuthConsent() {
       setBusy(false);
       return setError(error.message);
     }
-    const target = data?.redirect_url ?? data?.redirect_to;
+    const response: ConsentResponse = data;
+    const target = response?.redirect_url ?? response?.redirect_to;
     if (!target) {
       setBusy(false);
       return setError("인증 서버가 리디렉션 주소를 반환하지 않았습니다.");

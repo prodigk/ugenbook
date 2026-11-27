@@ -12,6 +12,7 @@ import Index from "./pages/Index";
 import BookDetail from "./pages/BookDetail";
 import Admin from "./pages/Admin";
 import Login from "./pages/Login";
+import WritingShelf from "./pages/WritingShelf";
 import Likes from "./pages/Likes";
 import OAuthConsent from "./pages/OAuthConsent";
 import McpDocs from "./pages/McpDocs";
@@ -36,6 +37,11 @@ const App = () => (
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/likes" element={<Likes />} />
+                <Route path="/ai-shelf" element={<WritingShelf />} />
+                <Route
+                  path="/ai-shelf/:bookId/:kind"
+                  element={<WritingShelf />}
+                />
                 <Route path="/favorites" element={<Likes />} />
                 <Route path="/mcp" element={<McpDocs />} />
                 <Route

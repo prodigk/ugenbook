@@ -1,206 +1,206 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Copy, ExternalLink, Sparkles, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { toNaverHtml, toBrunchText, copyToClipboard } from "@/lib/blogExport";
-import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+import {
+  entryPath,
+  getOrCreateWriting,
+  kindLabels,
+  kinds,
+  type ShelfEntry,
+  type WritingKind,
+} from "@/lib/writingShelf";
+import { streamWriting } from "@/lib/streamWriting";
+import { WritingBody } from "./WritingBody";
+import { useAuth } from "@/contexts/AuthContext";
 import type { Book } from "@/types/book";
 
-const GENERATE_BLOG_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-blog`;
-
-interface BlogExportButtonsProps {
-  book: Book;
-}
-
-async function streamBlog(
-  book: Book,
-  onDelta: (text: string) => void,
-  onDone: () => void
-) {
-  const resp = await fetch(GENERATE_BLOG_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-    },
-    body: JSON.stringify({
-      title: book.title,
-      author: book.author,
-      markdown: book.markdown,
-    }),
-  });
-
-  if (!resp.ok || !resp.body) {
-    const err = await resp.json().catch(() => ({ error: "블로그 글 생성 실패" }));
-    throw new Error(err.error || "블로그 글 생성 실패");
-  }
-
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let streamDone = false;
-
-  while (!streamDone) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    let newlineIndex: number;
-    while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
-      let line = buffer.slice(0, newlineIndex);
-      buffer = buffer.slice(newlineIndex + 1);
-
-      if (line.endsWith("\r")) line = line.slice(0, -1);
-      if (line.startsWith(":") || line.trim() === "") continue;
-      if (!line.startsWith("data: ")) continue;
-
-      const jsonStr = line.slice(6).trim();
-      if (jsonStr === "[DONE]") {
-        streamDone = true;
-        break;
-      }
-
-      try {
-        const parsed = JSON.parse(jsonStr);
-        const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-        if (content) onDelta(content);
-      } catch {
-        buffer = line + "\n" + buffer;
-        break;
-      }
-    }
-  }
-
-  // Final flush
-  if (buffer.trim()) {
-    for (let raw of buffer.split("\n")) {
-      if (!raw) continue;
-      if (raw.endsWith("\r")) raw = raw.slice(0, -1);
-      if (raw.startsWith(":") || raw.trim() === "") continue;
-      if (!raw.startsWith("data: ")) continue;
-      const jsonStr = raw.slice(6).trim();
-      if (jsonStr === "[DONE]") continue;
-      try {
-        const parsed = JSON.parse(jsonStr);
-        const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-        if (content) onDelta(content);
-      } catch { /* ignore */ }
-    }
-  }
-
-  onDone();
-}
-
-export function BlogExportButtons({ book }: BlogExportButtonsProps) {
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [blogContent, setBlogContent] = useState("");
-  const [generating, setGenerating] = useState(false);
-
-  const handleNaverCopy = async () => {
-    const html = toNaverHtml(book);
-    const success = await copyToClipboard(html);
-    if (success) {
-      toast({ title: "네이버 블로그용 HTML이 복사되었습니다", description: "블로그 에디터의 HTML 모드에 붙여넣기 하세요." });
-    } else {
-      toast({ title: "복사 실패", description: "브라우저 권한을 확인해주세요.", variant: "destructive" });
-    }
-  };
-
-  const handleBrunchCopy = async () => {
-    const text = toBrunchText(book);
-    const success = await copyToClipboard(text);
-    if (success) {
-      toast({ title: "브런치용 텍스트가 복사되었습니다", description: "브런치 에디터에 붙여넣기 하세요." });
-    } else {
-      toast({ title: "복사 실패", description: "브라우저 권한을 확인해주세요.", variant: "destructive" });
-    }
-  };
-
-  const handleGenerateBlog = async () => {
-    if (generating) return;
-    setGenerating(true);
-    setBlogContent("");
-    setDialogOpen(true);
-    let accumulated = "";
-    try {
-      await streamBlog(
-        book,
-        (chunk) => {
-          accumulated += chunk;
-          setBlogContent(accumulated);
-        },
-        () => setGenerating(false)
+// Start the clipboard write inside the click gesture, including when an account read is pending.
+async function copyEntry(task: Promise<ShelfEntry>) {
+  try {
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      const blob = task.then(
+        ({ content }) => new Blob([content], { type: "text/plain" }),
       );
-    } catch (e) {
-      toast({ title: "블로그 글 생성 실패", description: String(e), variant: "destructive" });
-      setGenerating(false);
+      void blob.catch(() => {}); // A denied write may never consume this promise.
+      await navigator.clipboard.write([
+        new ClipboardItem({ "text/plain": blob }),
+      ]);
+      return true;
     }
-  };
+    return copyToClipboard((await task).content);
+  } catch {
+    return false;
+  }
+}
 
-  const handleCopyBlog = async () => {
-    const success = await copyToClipboard(blogContent);
-    if (success) {
-      toast({ title: "블로그 글이 복사되었습니다", description: "네이버 블로그 에디터에 붙여넣기 하세요." });
-    } else {
-      toast({ title: "복사 실패", variant: "destructive" });
+export function BlogExportButtons({ book }: { book: Book }) {
+  const { user, loading } = useAuth();
+  const [busy, setBusy] = useState<WritingKind | null>(null);
+  const [preview, setPreview] = useState<WritingKind | null>(null);
+  const [content, setContent] = useState("");
+  const [saved, setSaved] = useState<ShelfEntry | null>(null);
+  const [failure, setFailure] = useState("");
+  const drafts = useRef<Partial<Record<WritingKind, string>>>({});
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function run(kind: WritingKind) {
+    if (busy || loading) return;
+    const copying = kind === "naver" || kind === "brunch";
+    setBusy(kind);
+    setFailure("");
+    setSaved(null);
+    setContent("");
+    setPreview(copying ? null : kind);
+    try {
+      const task = getOrCreateWriting(
+        user?.id ?? null,
+        book,
+        kind,
+        async () => {
+          const draft = drafts.current[kind];
+          if (draft) return draft;
+          let text: string;
+          if (kind === "naver") text = toNaverHtml(book);
+          else if (kind === "brunch") text = toBrunchText(book);
+          else
+            text = await streamWriting(book, kind, (partial) => {
+              if (mounted.current) setContent(partial);
+            });
+          drafts.current[kind] = text;
+          return text;
+        },
+      );
+      const [entry, copied] = await Promise.all([
+        task,
+        copying ? copyEntry(task) : false,
+      ]);
+      if (!mounted.current) return;
+      delete drafts.current[kind];
+      setContent(entry.content);
+      setSaved(entry);
+      if (copying) {
+        if (copied) {
+          toast({
+            title: `${kindLabels[kind]}용 글을 복사했습니다.`,
+            description: "AI 요약 책장에서 다시 열 수 있습니다.",
+          });
+        } else {
+          setPreview(kind);
+          toast({
+            title: "글은 책장에 저장했습니다.",
+            description: "클립보드 권한을 확인한 뒤 다시 복사해 주세요.",
+          });
+        }
+      }
+    } catch (error) {
+      if (!mounted.current) return;
+      const message =
+        error instanceof Error
+          ? error.message
+          : "저장 공간과 연결 상태를 확인해 주세요.";
+      setContent(drafts.current[kind] ?? "");
+      setFailure(message);
+      setPreview(kind);
+    } finally {
+      if (mounted.current) setBusy(null);
     }
-  };
+  }
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={handleGenerateBlog} disabled={generating}>
-          {generating ? (
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-          )}
-          AI 블로그 작성
-        </Button>
-        <Button variant="outline" size="sm" onClick={handleNaverCopy}>
-          <Copy className="mr-1.5 h-3.5 w-3.5" />
-          네이버 블로그 복사
-        </Button>
-        <Button variant="outline" size="sm" onClick={handleBrunchCopy}>
-          <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-          브런치 복사
-        </Button>
-      </div>
-
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="font-serif flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              AI 블로그 글
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 overflow-y-auto pr-2">
-            {blogContent ? (
-              <div className="prose prose-sm dark:prose-invert max-w-none">
-                <MarkdownRenderer content={blogContent} />
-              </div>
+      {kinds.map((kind) => {
+        const Icon = kind === "naver" || kind === "brunch" ? Copy : Sparkles;
+        return (
+          <Button
+            key={kind}
+            variant="outline"
+            size="sm"
+            onClick={() => void run(kind)}
+            disabled={loading || !!busy}
+          >
+            {busy === kind ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
             ) : (
-              <div className="flex items-center justify-center py-12 text-muted-foreground">
-                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                블로그 글을 작성하고 있습니다...
-              </div>
+              <Icon className="mr-1.5 h-4 w-4" />
+            )}
+            {kindLabels[kind]}
+          </Button>
+        );
+      })}
+      <Dialog
+        open={preview !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreview(null);
+        }}
+      >
+        <DialogContent className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-2xl flex-col">
+          <DialogHeader>
+            <DialogTitle>{preview && kindLabels[preview]}</DialogTitle>
+            <DialogDescription>{book.title}</DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 overflow-y-auto py-3">
+            {preview && content && (
+              <WritingBody kind={preview} content={content} />
+            )}
+            {busy && (
+              <p
+                className="flex items-center gap-2 py-4 text-sm text-muted-foreground"
+                role="status"
+              >
+                <Loader2 className="h-4 w-4 animate-spin" /> 글을 준비하고
+                있습니다…
+              </p>
+            )}
+            {failure && (
+              <p role="alert" className="py-3 text-sm text-destructive">
+                글을 불러오거나 저장하지 못했습니다. {failure}
+              </p>
             )}
           </div>
-          <div className="flex justify-end gap-2 pt-4 border-t">
-            <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>
-              닫기
-            </Button>
-            <Button size="sm" onClick={handleCopyBlog} disabled={generating || !blogContent}>
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
-              복사하기
-            </Button>
+          <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+            {failure && preview && (
+              <Button variant="outline" onClick={() => void run(preview)}>
+                다시 시도
+              </Button>
+            )}
+            {saved && (
+              <Button variant="outline" asChild>
+                <Link to={entryPath(saved)}>
+                  책장에서 열기 <ExternalLink className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+            )}
+            {!busy && content && (
+              <Button
+                onClick={async () => {
+                  const ok = await copyToClipboard(content);
+                  toast({
+                    title: ok
+                      ? "본문을 복사했습니다."
+                      : "클립보드 권한을 확인해 주세요.",
+                  });
+                }}
+              >
+                <Copy className="mr-2 h-4 w-4" />
+                본문 복사
+              </Button>
+            )}
           </div>
         </DialogContent>
       </Dialog>

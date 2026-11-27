@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Check, X, Pencil, Sparkles, Loader2 } from "lucide-react";
-import ReactMarkdown from "react-markdown";
+import { ArrowLeft, Check, X, Pencil } from "lucide-react";
 import { Header } from "@/components/Header";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { BlogExportButtons } from "@/components/BlogExportButtons";
@@ -20,76 +19,12 @@ import { toast } from "@/hooks/use-toast";
 import { shortCodeToBookId } from "@/lib/shareLink";
 import type { Book } from "@/types/book";
 
-const SUMMARIZE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/summarize-book`;
-
-async function streamSummary(
-  book: Book,
-  onDelta: (text: string) => void,
-  onDone: () => void,
-) {
-  const resp = await fetch(SUMMARIZE_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-    },
-    body: JSON.stringify({
-      title: book.title,
-      author: book.author,
-      markdown: book.markdown,
-    }),
-  });
-
-  if (!resp.ok || !resp.body) {
-    const err = await resp.json().catch(() => ({ error: "요약 생성 실패" }));
-    throw new Error(err.error || "요약 생성 실패");
-  }
-
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let streamDone = false;
-
-  while (!streamDone) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    let newlineIndex: number;
-    while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
-      let line = buffer.slice(0, newlineIndex);
-      buffer = buffer.slice(newlineIndex + 1);
-      if (line.endsWith("\r")) line = line.slice(0, -1);
-      if (line.startsWith(":") || line.trim() === "") continue;
-      if (!line.startsWith("data: ")) continue;
-      const jsonStr = line.slice(6).trim();
-      if (jsonStr === "[DONE]") {
-        streamDone = true;
-        break;
-      }
-      try {
-        const parsed = JSON.parse(jsonStr);
-        const content = parsed.choices?.[0]?.delta?.content;
-        if (content) onDelta(content);
-      } catch {
-        buffer = line + "\n" + buffer;
-        break;
-      }
-    }
-  }
-  onDone();
-}
-
 const BookDetail = () => {
   const { user } = useAuth();
   const { id: routeId, code } = useParams<{ id: string; code: string }>();
   const id = routeId ?? shortCodeToBookId(code ?? "");
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
-
-  // AI Summary state
-  const [summary, setSummary] = useState("");
-  const [summarizing, setSummarizing] = useState(false);
 
   // Author editing state
   const [editingAuthor, setEditingAuthor] = useState(false);
@@ -105,7 +40,6 @@ const BookDetail = () => {
     let cancelled = false;
     setLoading(true);
     setBook(null);
-    setSummary("");
     setEditingAuthor(false);
     fetchBookById(id)
       .then((value) => {
@@ -141,30 +75,6 @@ const BookDetail = () => {
       });
     } finally {
       setSavingAuthor(false);
-    }
-  };
-
-  const handleSummarize = async () => {
-    if (!book || summarizing) return;
-    setSummarizing(true);
-    setSummary("");
-    let accumulated = "";
-    try {
-      await streamSummary(
-        book,
-        (chunk) => {
-          accumulated += chunk;
-          setSummary(accumulated);
-        },
-        () => setSummarizing(false),
-      );
-    } catch (e) {
-      toast({
-        title: "요약 실패",
-        description: String(e),
-        variant: "destructive",
-      });
-      setSummarizing(false);
     }
   };
 
@@ -296,44 +206,24 @@ const BookDetail = () => {
               }
             />
             <div className="detail-tools">
-              <BlogExportButtons book={book} />
-              <Button
-                onClick={handleSummarize}
-                disabled={summarizing}
-                variant="outline"
-                size="sm"
-              >
-                {summarizing ? (
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="mr-1.5 h-4 w-4" />
-                )}
-                AI 요약
-              </Button>
+              <BlogExportButtons
+                key={JSON.stringify([book.id, user?.id])}
+                book={book}
+              />
             </div>
           </div>
         </div>
-
-        {/* AI Summary section */}
-        {(summary || summarizing) && (
-          <div className="summary-panel" id="ai-summary">
-            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-primary">
-              <Sparkles className="h-4 w-4" />
-              AI 요약
-              {summarizing && <Loader2 className="h-3 w-3 animate-spin" />}
-            </div>
-            <div className="prose prose-sm max-w-none text-foreground">
-              <ReactMarkdown>{summary}</ReactMarkdown>
-            </div>
-          </div>
-        )}
 
         <section
           className="reading-layout"
           id="reading-notes"
           aria-labelledby="notes-heading"
         >
-          <ReadingAside key={book.id} title={book.title} cover={book.bookcover} />
+          <ReadingAside
+            key={book.id}
+            title={book.title}
+            cover={book.bookcover}
+          />
           <article className="reading-paper">
             <MarkdownRenderer content={book.markdown} />
           </article>

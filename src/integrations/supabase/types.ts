@@ -157,6 +157,44 @@ export type Database = {
           },
         ]
       }
+      shelf_entries: {
+        Row: {
+          user_id: string
+          book_id: string
+          kind: string
+          title: string
+          author: string
+          content: string
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          book_id: string
+          kind: string
+          title: string
+          author: string
+          content: string
+          created_at?: string
+        }
+        Update: {
+          user_id?: string
+          book_id?: string
+          kind?: string
+          title?: string
+          author?: string
+          content?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shelf_entries_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       publish_records: {
         Row: {
           book_id: string
