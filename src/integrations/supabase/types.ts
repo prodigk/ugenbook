@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.4"
   }
   public: {
     Tables: {
@@ -150,47 +150,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "likes_book_id_fkey"
-            columns: ["book_id"]
-            isOneToOne: false
-            referencedRelation: "books"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      shelf_entries: {
-        Row: {
-          user_id: string
-          book_id: string
-          kind: string
-          title: string
-          author: string
-          content: string
-          full_source: boolean
-          created_at: string
-        }
-        Insert: {
-          user_id: string
-          book_id: string
-          kind: string
-          title: string
-          author: string
-          content: string
-          full_source?: boolean
-          created_at?: string
-        }
-        Update: {
-          user_id?: string
-          book_id?: string
-          kind?: string
-          title?: string
-          author?: string
-          content?: string
-          full_source?: boolean
-          created_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "shelf_entries_book_id_fkey"
             columns: ["book_id"]
             isOneToOne: false
             referencedRelation: "books"
