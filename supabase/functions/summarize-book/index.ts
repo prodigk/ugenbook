@@ -12,13 +12,16 @@ serve(async (req) => {
   }
 
   try {
-    const { title, author, markdown } = await req.json();
+    const { title, author, markdown, stage } = await req.json();
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    // Truncate markdown to avoid token limits
-    const truncated = markdown.slice(0, 6000);
+    if (typeof markdown !== "string" || !markdown.trim()) {
+      return new Response(JSON.stringify({ error: "읽을 본문이 없습니다." }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const response = await fetch(
       "https://ai.gateway.lovable.dev/v1/chat/completions",
@@ -33,12 +36,13 @@ serve(async (req) => {
           messages: [
             {
               role: "system",
-              content:
-                "당신은 도서 요약 전문가입니다. 사용자가 제공한 독서 노트/메모를 바탕으로 해당 도서의 핵심 내용을 3~5개의 핵심 포인트로 정리하고, 마지막에 한 줄 총평을 작성해주세요. 한국어로 응답하세요. 마크다운 형식으로 작성하세요.",
+              content: stage === "notes"
+                ? "전체 독서 노트를 여러 구간으로 나누어 읽고 있습니다. 이 구간의 처음부터 끝까지 읽고, 나중에 전체 글을 작성할 사람이 알아야 할 주장, 구체적인 근거와 예시, 반론, 결말을 한국어로 600자 이내로 압축하세요. 기존 구간 메모를 입력받으면 모든 메모를 종합하세요. 서론, 총평, 해시태그는 쓰지 마세요."
+                : "당신은 도서 요약 전문가입니다. 제공된 모든 구간을 읽고 전반과 후반에 걸친 핵심 논지와 결론을 반영하세요. 사용자가 제공한 독서 노트/메모를 바탕으로 해당 도서의 핵심 내용을 3~5개의 핵심 포인트로 정리하고, 마지막에 한 줄 총평을 작성해주세요. 한국어로 응답하세요. 마크다운 형식으로 작성하세요.",
             },
             {
               role: "user",
-              content: `도서 제목: ${title}\n저자: ${author}\n\n독서 노트:\n${truncated}`,
+              content: `도서 제목: ${title}\n저자: ${author}\n\n독서 노트:\n${markdown}`,
             },
           ],
           stream: true,

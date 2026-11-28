@@ -1,15 +1,19 @@
 import type { Book } from "@/types/book";
 
-export async function streamWriting(
+async function requestWriting(
   book: Book,
   kind: "summary" | "blog",
-  onText: (text: string) => void,
+  markdown: string,
+  stage: "notes" | "final",
+  signal: AbortSignal,
+  onText?: (text: string) => void,
 ) {
   const endpoint = kind === "summary" ? "summarize-book" : "generate-blog";
   const response = await fetch(
     `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${endpoint}`,
     {
       method: "POST",
+      signal,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
@@ -17,7 +21,8 @@ export async function streamWriting(
       body: JSON.stringify({
         title: book.title,
         author: book.author,
-        markdown: book.markdown,
+        markdown,
+        stage,
       }),
     },
   );
@@ -43,10 +48,15 @@ export async function streamWriting(
         const event = JSON.parse(payload);
         if (event.error)
           throw new Error(event.error.message || "글 생성이 중단되었습니다.");
+        const finish = event.choices?.[0]?.finish_reason;
+        if (finish && finish !== "stop")
+          throw new Error(
+            "AI가 글을 끝까지 작성하지 못했습니다. 다시 시도해 주세요.",
+          );
         const delta = event.choices?.[0]?.delta?.content;
         if (typeof delta === "string" && delta) {
           content += delta;
-          onText(content);
+          onText?.(content);
         }
       }
       if (done)
@@ -55,5 +65,88 @@ export async function streamWriting(
   } finally {
     await reader.cancel().catch(() => {});
     reader.releaseLock();
+  }
+}
+
+// Each request also fits the older deployed functions during a rolling update.
+export const legacyInputLimit = { summary: 6000, blog: 8000 } as const;
+
+function splitNote(text: string, limit: number) {
+  const sections: string[] = [];
+  for (let start = 0; start < text.length; ) {
+    let end = Math.min(start + limit, text.length);
+    if (end < text.length) {
+      const window = text.slice(start, end);
+      const lastBreak = Math.max(
+        window.lastIndexOf("\n"),
+        window.lastIndexOf(" "),
+      );
+      if (lastBreak >= limit / 2) end = start + lastBreak + 1;
+      else if (/[\uD800-\uDBFF]/.test(text[end - 1])) end--;
+    }
+    sections.push(text.slice(start, end));
+    start = end;
+  }
+  return sections;
+}
+
+export async function streamWriting(
+  book: Book,
+  kind: "summary" | "blog",
+  onText: (text: string) => void,
+  onProgress?: (message: string) => void,
+) {
+  const controller = new AbortController();
+  let source = book.markdown;
+  let pass = 0;
+  try {
+    while (source.length > legacyInputLimit[kind]) {
+      const sections = splitNote(source, legacyInputLimit.summary).filter(
+        (section) => section.trim(),
+      );
+      const notes: string[] = [];
+      const label = pass === 0 ? "원문 읽는 중" : "구간별 메모 종합 중";
+      onProgress?.(`${label} (0/${sections.length})`);
+      // Bound simultaneous model calls and retain document order even if a later call finishes first.
+      for (let i = 0; i < sections.length; i += 2) {
+        const batch = await Promise.all(
+          sections
+            .slice(i, i + 2)
+            .map((section) =>
+              requestWriting(
+                book,
+                "summary",
+                section,
+                "notes",
+                controller.signal,
+              ),
+            ),
+        );
+        notes.push(...batch);
+        onProgress?.(`${label} (${notes.length}/${sections.length})`);
+      }
+      const combined = notes.join("\n\n");
+      if (!combined.trim() || combined.length >= source.length)
+        throw new Error(
+          "구간별 메모를 종합하지 못했습니다. 다시 시도해 주세요.",
+        );
+      source = combined;
+      pass++;
+    }
+    onProgress?.(
+      kind === "summary"
+        ? "전체 원문 요약 작성 중"
+        : "전체 원문으로 블로그 작성 중",
+    );
+    return await requestWriting(
+      book,
+      kind,
+      source,
+      "final",
+      controller.signal,
+      onText,
+    );
+  } finally {
+    controller.abort();
   }
 }

@@ -17,7 +17,11 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    const truncated = markdown.slice(0, 8000);
+    if (typeof markdown !== "string" || !markdown.trim()) {
+      return new Response(JSON.stringify({ error: "읽을 본문이 없습니다." }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const response = await fetch(
       "https://ai.gateway.lovable.dev/v1/chat/completions",
@@ -34,6 +38,8 @@ serve(async (req) => {
               role: "system",
               content: `당신은 네이버 블로그 전문 작가입니다. 사용자가 제공한 독서 노트를 바탕으로 네이버 블로그에 올릴 수 있는 완성된 블로그 글을 작성해주세요.
 
+전체 독서 노트 또는 구간별 메모를 순서대로 모두 읽고 전반과 후반의 논지, 구체적인 사례와 결론을 글에 반영하세요.
+
 작성 규칙:
 1. 제목은 "📚 [도서명] - 읽고 나서" 형식으로 시작
 2. 서두에 책을 읽게 된 계기나 한줄 소개를 자연스럽게 작성
@@ -47,7 +53,7 @@ serve(async (req) => {
             },
             {
               role: "user",
-              content: `도서 제목: ${title}\n저자: ${author}\n\n독서 노트:\n${truncated}`,
+              content: `도서 제목: ${title}\n저자: ${author}\n\n독서 노트:\n${markdown}`,
             },
           ],
           stream: true,

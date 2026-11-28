@@ -165,6 +165,7 @@ export type Database = {
           title: string
           author: string
           content: string
+          full_source: boolean
           created_at: string
         }
         Insert: {
@@ -174,6 +175,7 @@ export type Database = {
           title: string
           author: string
           content: string
+          full_source?: boolean
           created_at?: string
         }
         Update: {
@@ -183,6 +185,7 @@ export type Database = {
           title?: string
           author?: string
           content?: string
+          full_source?: boolean
           created_at?: string
         }
         Relationships: [

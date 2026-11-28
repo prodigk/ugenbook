@@ -49,6 +49,7 @@ export function BlogExportButtons({ book }: { book: Book }) {
   const [preview, setPreview] = useState<WritingKind | null>(null);
   const [content, setContent] = useState("");
   const [saved, setSaved] = useState<ShelfEntry | null>(null);
+  const [progress, setProgress] = useState("");
   const [failure, setFailure] = useState("");
   const drafts = useRef<Partial<Record<WritingKind, string>>>({});
   const mounted = useRef(false);
@@ -64,6 +65,7 @@ export function BlogExportButtons({ book }: { book: Book }) {
     const copying = kind === "naver" || kind === "brunch";
     setBusy(kind);
     setFailure("");
+    setProgress("");
     setSaved(null);
     setContent("");
     setPreview(copying ? null : kind);
@@ -79,9 +81,16 @@ export function BlogExportButtons({ book }: { book: Book }) {
           if (kind === "naver") text = toNaverHtml(book);
           else if (kind === "brunch") text = toBrunchText(book);
           else
-            text = await streamWriting(book, kind, (partial) => {
-              if (mounted.current) setContent(partial);
-            });
+            text = await streamWriting(
+              book,
+              kind,
+              (partial) => {
+                if (mounted.current) setContent(partial);
+              },
+              (message) => {
+                if (mounted.current) setProgress(message);
+              },
+            );
           drafts.current[kind] = text;
           return text;
         },
@@ -163,8 +172,8 @@ export function BlogExportButtons({ book }: { book: Book }) {
                 className="flex items-center gap-2 py-4 text-sm text-muted-foreground"
                 role="status"
               >
-                <Loader2 className="h-4 w-4 animate-spin" /> 글을 준비하고
-                있습니다…
+                <Loader2 className="h-4 w-4 animate-spin" />{" "}
+                {progress || "글을 준비하고 있습니다…"}
               </p>
             )}
             {failure && (

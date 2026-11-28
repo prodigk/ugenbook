@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { legacyInputLimit } from "./streamWriting";
 import { supabase } from "@/integrations/supabase/client";
 import type { Book } from "@/types/book";
 
@@ -17,7 +18,10 @@ const metaSchema = z.object({
   author: z.string(),
   created_at: z.string(),
 });
-const entrySchema = metaSchema.extend({ content: z.string().min(1) });
+const entrySchema = metaSchema.extend({
+  content: z.string().min(1),
+  full_source: z.boolean().default(false),
+});
 export type ShelfItem = z.infer<typeof metaSchema>;
 export type ShelfEntry = z.infer<typeof entrySchema>;
 export type ShelfOwner = string | null;
@@ -41,7 +45,7 @@ function readLocal(owner: ShelfOwner, bookId: string, kind: WritingKind) {
 
 function saveLocal(owner: ShelfOwner, entry: ShelfEntry) {
   const first = readLocal(owner, entry.book_id, entry.kind);
-  if (first) return first;
+  if (first && (first.full_source || !entry.full_source)) return first;
   localStorage.setItem(
     localKey(owner, entry.book_id, entry.kind),
     JSON.stringify(entry),
@@ -65,22 +69,39 @@ async function remoteEntry(owner: string, bookId: string, kind: WritingKind) {
 }
 
 async function saveRemote(owner: string, entry: ShelfEntry) {
+  const fields = {
+    title: entry.title,
+    author: entry.author,
+    content: entry.content,
+    created_at: entry.created_at,
+    ...(entry.full_source ? { full_source: true } : {}),
+  };
   const { data, error } = await supabase
     .from("shelf_entries")
     .insert({
+      ...fields,
       user_id: owner,
       book_id: entry.book_id,
       kind: entry.kind,
-      title: entry.title,
-      author: entry.author,
-      content: entry.content,
-      created_at: entry.created_at,
     })
     .select("*")
     .single();
   if (error?.code === "23505") {
+    if (entry.full_source) {
+      const upgraded = await supabase
+        .from("shelf_entries")
+        .update(fields)
+        .eq("user_id", owner)
+        .eq("book_id", entry.book_id)
+        .eq("kind", entry.kind)
+        .eq("full_source", false)
+        .select("*")
+        .maybeSingle();
+      if (upgraded.error) throw upgraded.error;
+      if (upgraded.data) return entrySchema.parse(upgraded.data);
+    }
     const first = await remoteEntry(owner, entry.book_id, entry.kind);
-    if (first) return first;
+    if (first && (!entry.full_source || first.full_source)) return first;
   }
   if (error) throw error;
   return entrySchema.parse(data);
@@ -92,6 +113,19 @@ function missingTable(error: unknown) {
     error !== null &&
     "code" in error &&
     error.code === "PGRST205"
+  );
+}
+
+// A frontend deployment can precede either shelf migration.
+function pendingMigration(error: unknown) {
+  if (missingTable(error)) return true;
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error.code === "PGRST204" || error.code === "42703") &&
+    "message" in error &&
+    String(error.message).includes("full_source")
   );
 }
 
@@ -121,12 +155,18 @@ export async function listWriting(owner: ShelfOwner) {
     if (data.length < pageSize) break;
   }
   const byPath = new Map(items.map((item) => [entryPath(item), item]));
+  let pendingSync = false;
   for (const entry of local) {
     const path = entryPath(entry);
-    if (!byPath.has(path)) {
+    if (!byPath.has(path) || entry.full_source) {
       try {
         byPath.set(path, metaSchema.parse(await saveRemote(owner, entry)));
       } catch (error) {
+        if (pendingMigration(error)) {
+          byPath.set(path, metaSchema.parse(entry));
+          pendingSync = true;
+          continue;
+        }
         // A book may have been hidden or deleted before its first sync.
         if (
           typeof error === "object" &&
@@ -141,7 +181,7 @@ export async function listWriting(owner: ShelfOwner) {
     localStorage.removeItem(localKey(owner, entry.book_id, entry.kind));
   }
   return {
-    deviceOnly: false,
+    deviceOnly: pendingSync,
     items: [...byPath.values()].sort((a, b) =>
       b.created_at.localeCompare(a.created_at),
     ),
@@ -158,11 +198,14 @@ export async function readWriting(
   try {
     const remote = await remoteEntry(owner, bookId, kind);
     if (!local) return remote;
-    const canonical = remote ?? (await saveRemote(owner, local));
+    const canonical =
+      remote && (remote.full_source || !local.full_source)
+        ? remote
+        : await saveRemote(owner, local);
     localStorage.removeItem(localKey(owner, bookId, kind));
     return canonical;
   } catch (error) {
-    if (missingTable(error)) return local;
+    if (pendingMigration(error)) return local;
     throw error;
   }
 }
@@ -181,7 +224,14 @@ export function getOrCreateWriting(
 
   async function run() {
     const saved = await readWriting(owner, book.id, kind);
-    if (saved) return saved;
+    const ai = kind === "summary" || kind === "blog";
+    if (
+      saved &&
+      (!ai ||
+        saved.full_source ||
+        book.markdown.length <= legacyInputLimit[kind])
+    )
+      return saved;
     const content = await generate();
     if (!content.trim()) throw new Error("완성된 본문이 없습니다.");
     const entry = {
@@ -191,13 +241,14 @@ export function getOrCreateWriting(
       author: book.author,
       content,
       created_at: new Date().toISOString(),
+      full_source: ai,
     };
     let result: ShelfEntry;
     if (owner) {
       try {
         result = await saveRemote(owner, entry);
       } catch (error) {
-        if (!missingTable(error)) throw error;
+        if (!pendingMigration(error)) throw error;
         result = saveLocal(owner, entry);
       }
     } else {

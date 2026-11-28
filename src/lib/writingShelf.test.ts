@@ -126,3 +126,37 @@ it("keeps pending account entries private and syncs the original copy once the t
   expect(rows).toEqual([{ ...saved, user_id: "alice" }]);
   expect(localStorage.length).toBe(0);
 });
+
+it.each(["summary", "blog"] as const)(
+  "upgrades a legacy %s only after a complete replacement is ready",
+  async (kind) => {
+    const old = {
+      book_id: book.id,
+      kind,
+      title: book.title,
+      author: book.author,
+      content: "이전 저장본",
+      created_at: "2026-10-01",
+    };
+    localStorage.setItem(
+      `ugenbook:writing-shelf:v1:${book.id}:${kind}`,
+      JSON.stringify(old),
+    );
+    const source = { ...book, markdown: "긴".repeat(8001) };
+    const generate = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("중단"))
+      .mockResolvedValue("전체 원문 결과");
+    await expect(
+      getOrCreateWriting(null, source, kind, generate),
+    ).rejects.toThrow("중단");
+    expect((await readWriting(null, book.id, kind))?.content).toBe(old.content);
+    const updated = await getOrCreateWriting(null, source, kind, generate);
+    expect(updated.content).toBe("전체 원문 결과");
+    expect(await getOrCreateWriting(null, source, kind, generate)).toEqual(
+      updated,
+    );
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect((await listWriting(null)).items).toHaveLength(1);
+  },
+);
