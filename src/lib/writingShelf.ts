@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { legacyInputLimit } from "./streamWriting";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase as typedSupabase } from "@/integrations/supabase/client";
+// shelf_entries is not in the generated schema types; query it untyped.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const supabase = typedSupabase as any;
 import type { Book } from "@/types/book";
 
 export const kinds = ["summary", "blog", "naver", "brunch"] as const;
