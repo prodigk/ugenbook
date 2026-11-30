@@ -15,7 +15,6 @@ import {
   entryPath,
   getOrCreateWriting,
   kindLabels,
-  kinds,
   type ShelfEntry,
   type WritingKind,
 } from "@/lib/writingShelf";
@@ -23,6 +22,9 @@ import { streamWriting } from "@/lib/streamWriting";
 import { WritingBody } from "./WritingBody";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Book } from "@/types/book";
+
+// Only the book-detail actions are limited. All four formats remain readable on the shelf.
+const detailActions: readonly WritingKind[] = ["summary", "blog"];
 
 // Start the clipboard write inside the click gesture, including when an account read is pending.
 async function copyEntry(task: Promise<ShelfEntry>) {
@@ -133,7 +135,7 @@ export function BlogExportButtons({ book }: { book: Book }) {
 
   return (
     <>
-      {kinds.map((kind) => {
+      {detailActions.map((kind) => {
         const Icon = kind === "naver" || kind === "brunch" ? Copy : Sparkles;
         return (
           <Button

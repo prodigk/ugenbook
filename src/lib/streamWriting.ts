@@ -1,3 +1,4 @@
+import { blogLengthGuidance } from "../../supabase/functions/_shared/blogWriting";
 import type { Book } from "@/types/book";
 
 async function requestWriting(
@@ -98,9 +99,13 @@ export async function streamWriting(
 ) {
   const controller = new AbortController();
   let source = book.markdown;
+  if (!source.trim()) throw new Error("읽을 본문이 없습니다.");
+  // Older blog functions read only the markdown field and truncate it at 8,000 characters.
+  const brief = kind === "blog" ? `작성 요청: ${blogLengthGuidance}\n\n독서 노트:\n` : "";
+  const finalInputLimit = legacyInputLimit[kind] - brief.length;
   let pass = 0;
   try {
-    while (source.length > legacyInputLimit[kind]) {
+    while (source.length > finalInputLimit) {
       const sections = splitNote(source, legacyInputLimit.summary).filter(
         (section) => section.trim(),
       );
@@ -141,7 +146,7 @@ export async function streamWriting(
     return await requestWriting(
       book,
       kind,
-      source,
+      brief + source,
       "final",
       controller.signal,
       onText,

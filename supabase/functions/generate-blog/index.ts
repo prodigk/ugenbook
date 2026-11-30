@@ -1,5 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
+import { blogLengthGuidance } from "../_shared/blogWriting.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -49,7 +51,7 @@ serve(async (req) => {
 6. 해시태그 5~7개를 마지막에 포함
 7. 마크다운 형식으로 작성
 8. 한국어로 작성
-9. 전체 분량은 1500~2500자 내외`,
+9. ${blogLengthGuidance}`,
             },
             {
               role: "user",

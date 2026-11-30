@@ -115,3 +115,26 @@ it("never synthesizes a final article after an incomplete section", async () => 
   expect(stages).toEqual(["notes", "notes"]);
   expect(onText).not.toHaveBeenCalled();
 });
+
+it("reserves room for the blog length brief without losing the end of an 8,000-character note", async () => {
+  const markdown = "원".repeat(7998) + "결론";
+  const sections: string[] = [];
+  let final = "";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url, init) => {
+      const body = JSON.parse(init.body);
+      if (body.stage === "notes") {
+        sections.push(body.markdown);
+        return response(body.markdown.includes("결론") ? "결론" : "도입");
+      }
+      final = body.markdown;
+      return response("완성된 글");
+    }),
+  );
+  await streamWriting({ ...book, markdown }, "blog", vi.fn());
+  expect(sections.join("")).toBe(markdown);
+  expect(final).toContain("2,500자");
+  expect(final).toContain("결론");
+  expect(final.length).toBeLessThanOrEqual(8000);
+});
