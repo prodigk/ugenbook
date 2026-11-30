@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -92,23 +91,20 @@ export function BookReadingControls({
         ))}
         <span className="detail-status" data-status={book.status}>
           {canEdit ? (
-            <>
-              <select
-                aria-label="기록 상태"
-                value={book.status}
-                disabled={saving}
-                onChange={(event) =>
-                  void save({ status: event.target.value as BookStatus })
-                }
-              >
-                {(["작성중", "대기", "완료"] as BookStatus[]).map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={12} aria-hidden="true" />
-            </>
+            <select
+              aria-label="기록 상태"
+              value={book.status}
+              disabled={saving}
+              onChange={(event) =>
+                void save({ status: event.target.value as BookStatus })
+              }
+            >
+              {(["작성중", "대기", "완료"] as BookStatus[]).map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
           ) : (
             <span>{book.status}</span>
           )}

@@ -99,6 +99,25 @@
   textarea {
     -webkit-tap-highlight-color: transparent;
   }
+  select:where(:not([multiple], [size])) {
+    --select-height: 2.5rem;
+    --arrow-inset: calc((var(--select-height) - 8px) / 2);
+    appearance: none;
+    min-height: var(--select-height);
+    padding-right: calc(var(--arrow-inset) + 12px + 8px);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%2374777b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 12px 8px;
+    background-origin: border-box;
+    background-position: right var(--arrow-inset) center;
+  }
+  @media (forced-colors: active) {
+    select:where(:not([multiple], [size])) {
+      appearance: auto;
+      background-image: none;
+      padding-right: 0.5rem;
+    }
+  }
   :focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 4px;
@@ -497,11 +516,12 @@
     background: hsl(var(--accent));
   }
   .sort-controls select {
-    min-height: 36px;
-    background: hsl(var(--background));
+    --select-height: 36px;
+    background-color: hsl(var(--background));
     border: none;
     font-size: 12px;
-    padding: 6px 22px 6px 8px;
+    padding-block: 6px;
+    padding-left: 8px;
   }
   .sort-controls button {
     font-size: 11px;
@@ -1614,11 +1634,11 @@
   font-size: 12px;
 }
 .detail-status select {
-  appearance: none;
+  --select-height: 28px;
   cursor: pointer;
-  background: transparent;
-  padding: 4px 28px 4px 12px;
-  min-height: 28px;
+  background-color: transparent;
+  padding-block: 4px;
+  padding-left: 12px;
   border-radius: inherit;
   font: inherit;
   color: inherit;
@@ -1626,11 +1646,6 @@
 .detail-status select option {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
-}
-.detail-status > svg {
-  position: absolute;
-  right: 10px;
-  pointer-events: none;
 }
 .detail-status > span {
   padding: 4px 12px;
@@ -1706,12 +1721,13 @@
   color: hsl(var(--muted-foreground));
 }
 .calendar-jump select {
+  --select-height: 44px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
+  padding-block: 8px;
+  padding-left: 10px;
   border: 1px solid hsl(var(--border));
   border-radius: 10px;
-  background: hsl(var(--background));
+  background-color: hsl(var(--background));
   color: hsl(var(--foreground));
   font-size: 15px;
 }

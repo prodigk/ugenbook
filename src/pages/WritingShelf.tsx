@@ -126,7 +126,7 @@ function ShelfList() {
               aria-label="글 종류"
               value={kind}
               onChange={(e) => filter("kind", e.target.value)}
-              className="h-10 rounded-md border bg-background px-3 text-sm"
+              className="h-10 rounded-md border bg-background pl-3 text-sm"
             >
               <option value="">모든 글 종류</option>
               {kinds.map((value) => (
