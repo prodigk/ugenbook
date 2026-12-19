@@ -151,9 +151,10 @@ import { z as z3 } from "npm:zod@^3.25.76";
 var update_book_default = defineTool4({
   name: "update_book_metadata",
   title: "Update book metadata",
-  description: "Update metadata for one book in the reading library: status, category, read date, tags, or visibility. Only the library owner can do this.",
+  description: "Update metadata for one book in the reading library: author, status, category, read date, tags, or visibility. Only the library owner can do this.",
   inputSchema: {
     id: z3.string().trim().describe("Book id (uuid)."),
+    author: z3.string().trim().min(1).optional().describe("New author name."),
     status: z3.enum(["\uC791\uC131\uC911", "\uC644\uB8CC", "\uB300\uAE30"]).optional().describe("New writing status."),
     category: z3.string().trim().optional().describe("New category name."),
     read_date: z3.string().trim().optional().describe("Read date as YYYY-MM-DD."),
@@ -161,11 +162,12 @@ var update_book_default = defineTool4({
     is_hidden: z3.boolean().optional().describe("Hide the book from the public library.")
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async ({ id, status, category, read_date, tags, is_hidden }, ctx) => {
+  handler: async ({ id, author, status, category, read_date, tags, is_hidden }, ctx) => {
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
     const fields = {};
+    if (author !== void 0) fields.author = author.normalize("NFC");
     if (status !== void 0) fields.status = status;
     if (category !== void 0) fields.category = category.normalize("NFC");
     if (read_date !== void 0) fields.read_date = read_date;
@@ -192,10 +194,11 @@ var projectRef = "bdlcjyrhbtbobdkahvus";
 var mcp_default = defineMcp({
   name: "bookreview-sync",
   title: "BookReview Sync",
-  version: "0.1.0",
-  instructions: "Tools for the UGEN \uCC45\uC7A5 reading library. Use `search_books` to find books by title, author, status, or category; `get_book` to read a book's full markdown reading note; `list_categories` for the category list; and `update_book_metadata` to change a book's status, category, read date, tags, or visibility.",
+  version: "0.1.1",
+  instructions: "Tools for the UGEN \uCC45\uC7A5 reading library. Use `search_books` to find books by title, author, status, or category; `get_book` to read a book's full markdown reading note; `list_categories` for the category list; and `update_book_metadata` to change a book's author, status, category, read date, tags, or visibility.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
+    resourceDocumentation: "https://ugenbook.vercel.app/mcp",
     acceptedAudiences: "authenticated"
   }),
   tools: [search_books_default, get_book_default, list_categories_default, update_book_default]

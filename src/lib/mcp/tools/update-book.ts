@@ -6,9 +6,10 @@ export default defineTool({
   name: "update_book_metadata",
   title: "Update book metadata",
   description:
-    "Update metadata for one book in the reading library: status, category, read date, tags, or visibility. Only the library owner can do this.",
+    "Update metadata for one book in the reading library: author, status, category, read date, tags, or visibility. Only the library owner can do this.",
   inputSchema: {
     id: z.string().trim().describe("Book id (uuid)."),
+    author: z.string().trim().min(1).optional().describe("New author name."),
     status: z.enum(["작성중", "완료", "대기"]).optional().describe("New writing status."),
     category: z.string().trim().optional().describe("New category name."),
     read_date: z.string().trim().optional().describe("Read date as YYYY-MM-DD."),
@@ -16,11 +17,12 @@ export default defineTool({
     is_hidden: z.boolean().optional().describe("Hide the book from the public library."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async ({ id, status, category, read_date, tags, is_hidden }, ctx) => {
+  handler: async ({ id, author, status, category, read_date, tags, is_hidden }, ctx) => {
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
     const fields: Record<string, unknown> = {};
+    if (author !== undefined) fields.author = author.normalize("NFC");
     if (status !== undefined) fields.status = status;
     if (category !== undefined) fields.category = category.normalize("NFC");
     if (read_date !== undefined) fields.read_date = read_date;

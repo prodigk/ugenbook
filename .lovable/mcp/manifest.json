@@ -5,6 +5,7 @@
   "auth": {
     "type": "oauth",
     "issuer": "https://bdlcjyrhbtbobdkahvus.supabase.co/auth/v1",
+    "resource_documentation": "https://ugenbook.vercel.app/mcp",
     "accepted_audiences": [
       "authenticated"
     ]
@@ -12,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "bookreview-sync",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "title": "BookReview Sync"
     },
     "tools": [
@@ -100,7 +101,7 @@
       {
         "name": "update_book_metadata",
         "title": "Update book metadata",
-        "description": "Update metadata for one book in the reading library: status, category, read date, tags, or visibility. Only the library owner can do this.",
+        "description": "Update metadata for one book in the reading library: author, status, category, read date, tags, or visibility. Only the library owner can do this.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -113,6 +114,11 @@
             "id": {
               "type": "string",
               "description": "Book id (uuid)."
+            },
+            "author": {
+              "type": "string",
+              "minLength": 1,
+              "description": "New author name."
             },
             "status": {
               "type": "string",

@@ -9,11 +9,12 @@ const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unse
 export default defineMcp({
   name: "bookreview-sync",
   title: "BookReview Sync",
-  version: "0.1.0",
+  version: "0.1.1",
   instructions:
-    "Tools for the UGEN 책장 reading library. Use `search_books` to find books by title, author, status, or category; `get_book` to read a book's full markdown reading note; `list_categories` for the category list; and `update_book_metadata` to change a book's status, category, read date, tags, or visibility.",
+    "Tools for the UGEN 책장 reading library. Use `search_books` to find books by title, author, status, or category; `get_book` to read a book's full markdown reading note; `list_categories` for the category list; and `update_book_metadata` to change a book's author, status, category, read date, tags, or visibility.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
+    resourceDocumentation: "https://ugenbook.vercel.app/mcp",
     acceptedAudiences: "authenticated",
   }),
   tools: [searchBooksTool, getBookTool, listCategoriesTool, updateBookTool],

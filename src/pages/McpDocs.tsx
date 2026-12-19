@@ -106,14 +106,11 @@ const TOOL_DOCS: Record<string, ToolDoc> = {
   update_book_metadata: {
     name: "update_book_metadata",
     summary:
-      "책의 상태·카테고리·읽은 날짜·태그·숨김 여부를 수정합니다. id는 필수이고, 보낸 항목만 변경됩니다. 관리자 계정으로 연결했을 때만 성공합니다.",
-    prompt: '"\'도둑맞은 집중력\'을 완료 상태로 바꾸고 읽은 날짜를 오늘로 지정해줘"',
+      "책의 저자·상태·카테고리·읽은 날짜·태그·숨김 여부를 수정합니다. id는 필수이고, 보낸 항목만 변경됩니다. 관리자 계정으로 연결했을 때만 성공합니다.",
+    prompt: '"\'도둑맞은 집중력\'의 저자가 미상이면 요한 하리로 수정해줘"',
     input: `{
   "id": "0f2c1a4e-…",
-  "status": "완료",
-  "read_date": "2026-08-10",
-  "tags": ["집중", "몰입"],
-  "is_hidden": false
+  "author": "요한 하리"
 }`,
     output: `{
   "book": {
