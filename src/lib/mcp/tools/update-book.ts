@@ -1,5 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { withBookcover } from "../bookcover";
 import { supabaseForUser } from "../supabase";
 
 export default defineTool({
@@ -38,14 +39,15 @@ export default defineTool({
       .from("books")
       .update(fields)
       .eq("id", id)
-      .select("id,title,author,category,status,tags,read_date,is_hidden");
+      .select("id,title,author,bookcover,category,status,tags,read_date,is_hidden");
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!data || data.length === 0) {
       return { content: [{ type: "text", text: "No book updated — check the id and your permissions." }], isError: true };
     }
+    const book = withBookcover(data[0]);
     return {
-      content: [{ type: "text", text: JSON.stringify(data[0]) }],
-      structuredContent: { book: data[0] },
+      content: [{ type: "text", text: JSON.stringify(book) }],
+      structuredContent: { book },
     };
   },
 });

@@ -44,8 +44,8 @@ interface ToolDoc {
 const TOOL_DOCS: Record<string, ToolDoc> = {
   search_books: {
     name: "search_books",
-    summary: "제목·저자로 검색하고 상태/카테고리로 필터링합니다. 본문(마크다운)은 반환하지 않습니다.",
-    prompt: '"내 책장에서 상태가 작성중인 책 5권만 알려줘"',
+    summary: "제목·저자로 검색하고 상태와 카테고리로 필터링합니다. 각 책의 표지 이미지 주소를 함께 반환합니다.",
+    prompt: '"내 책장에서 작성 중인 책 5권의 제목과 표지 이미지 주소를 알려줘"',
     input: `{
   "query": "집중력",
   "status": "작성중",
@@ -58,6 +58,7 @@ const TOOL_DOCS: Record<string, ToolDoc> = {
       "id": "0f2c…",
       "title": "도둑맞은 집중력",
       "author": "요한 하리",
+      "bookcover": "https://shopping-phinf.pstatic.net/main_3957788/39577887620.20240628131317.jpg",
       "category": "자기계발",
       "status": "작성중",
       "tags": ["집중", "몰입"],
@@ -70,7 +71,7 @@ const TOOL_DOCS: Record<string, ToolDoc> = {
   },
   get_book: {
     name: "get_book",
-    summary: "id 또는 정확한 제목으로 책 한 권을 조회합니다. 마크다운 서평 전문이 포함됩니다.",
+    summary: "id 또는 정확한 제목으로 책 한 권의 표지 이미지 주소와 마크다운 서평 전문을 조회합니다.",
     prompt: '"\'도둑맞은 집중력\' 서평 내용을 요약해줘"',
     input: `{ "title": "도둑맞은 집중력" }
 
@@ -81,6 +82,7 @@ const TOOL_DOCS: Record<string, ToolDoc> = {
     "id": "0f2c…",
     "title": "도둑맞은 집중력",
     "author": "요한 하리",
+    "bookcover": "https://shopping-phinf.pstatic.net/main_3957788/39577887620.20240628131317.jpg",
     "category": "자기계발",
     "status": "작성중",
     "tags": ["집중", "몰입"],
@@ -117,6 +119,7 @@ const TOOL_DOCS: Record<string, ToolDoc> = {
     "id": "0f2c…",
     "title": "도둑맞은 집중력",
     "author": "요한 하리",
+    "bookcover": "https://shopping-phinf.pstatic.net/main_3957788/39577887620.20240628131317.jpg",
     "category": "자기계발",
     "status": "완료",
     "tags": ["집중", "몰입"],
@@ -271,6 +274,7 @@ export default function McpDocs() {
               실패 시 <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">isError: true</code>와 함께
               사유가 텍스트로 반환됩니다 (예: 권한 없음, 책을 찾을 수 없음).
             </li>
+            <li><code>bookcover</code>는 표지 이미지 URL입니다. 등록된 표지가 없으면 <code>null</code>을 반환합니다.</li>
             <li>한글 검색어와 태그는 자동으로 NFC로 정규화되어 처리됩니다.</li>
             <li>관리자가 표지나 상세 화면에서 외부 검토 제외를 누르면 책장에서는 계속 볼 수 있지만, MCP에서는 관리자도 해당 도서를 검색하거나 ID·제목으로 조회할 수 없습니다.</li>
             <li>검토 대상인 숨김 도서는 관리자 계정으로 연결했을 때만 조회됩니다.</li>

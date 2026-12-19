@@ -5,6 +5,7 @@
   "auth": {
     "type": "oauth",
     "issuer": "https://bdlcjyrhbtbobdkahvus.supabase.co/auth/v1",
+    "resource_name": "BookReview Sync v0.1.2",
     "resource_documentation": "https://ugenbook.vercel.app/mcp",
     "accepted_audiences": [
       "authenticated"
@@ -13,14 +14,14 @@
   "mcp": {
     "server": {
       "name": "bookreview-sync",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "title": "BookReview Sync"
     },
     "tools": [
       {
         "name": "search_books",
         "title": "Search books",
-        "description": "Search the reading library for books by title, author, or tag. Returns metadata (title, author, category, status, read date), not the full note body.",
+        "description": "Search by title or author and filter by status or category. Returns book metadata including bookcover (cover image URL or null). Use get_book for the full reading note.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -59,7 +60,7 @@
       {
         "name": "get_book",
         "title": "Get book note",
-        "description": "Fetch one book from the reading library including its full markdown reading note. Look up by id, or by exact title.",
+        "description": "Fetch one book by ID or exact title, including its full markdown reading note and bookcover (cover image URL or null).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

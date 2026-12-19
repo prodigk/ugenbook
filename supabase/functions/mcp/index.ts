@@ -9,6 +9,11 @@ import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z } from "npm:zod@^3.25.76";
 
+// src/lib/mcp/bookcover.ts
+function withBookcover(book) {
+  return { ...book, bookcover: book.bookcover?.trim() || null };
+}
+
 // src/lib/mcp/supabase.ts
 import { createClient } from "npm:@supabase/supabase-js@^2.98.0";
 function runtimeEnv(name) {
@@ -62,7 +67,7 @@ function supabaseForUser(ctx) {
 var search_books_default = defineTool({
   name: "search_books",
   title: "Search books",
-  description: "Search the reading library for books by title, author, or tag. Returns metadata (title, author, category, status, read date), not the full note body.",
+  description: "Search by title or author and filter by status or category. Returns book metadata including bookcover (cover image URL or null). Use get_book for the full reading note.",
   inputSchema: {
     query: z.string().trim().optional().describe("Text matched against title and author."),
     status: z.enum(["\uC791\uC131\uC911", "\uC644\uB8CC", "\uB300\uAE30"]).optional().describe("Filter by writing status."),
@@ -75,7 +80,7 @@ var search_books_default = defineTool({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
     const supabase = supabaseForUser(ctx);
-    let q = supabase.from("books").select("id,title,author,category,status,tags,read_date,updated_at,is_hidden").order("updated_at", { ascending: false }).limit(Math.min(Math.max(limit ?? 20, 1), 100));
+    let q = supabase.from("books").select("id,title,author,bookcover,category,status,tags,read_date,updated_at,is_hidden").order("updated_at", { ascending: false }).limit(Math.min(Math.max(limit ?? 20, 1), 100));
     if (status) q = q.eq("status", status);
     if (category) q = q.eq("category", category);
     if (query) {
@@ -84,9 +89,10 @@ var search_books_default = defineTool({
     }
     const { data, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    const books = data.map(withBookcover);
     return {
-      content: [{ type: "text", text: JSON.stringify(data ?? []) }],
-      structuredContent: { books: data ?? [] }
+      content: [{ type: "text", text: JSON.stringify(books) }],
+      structuredContent: { books }
     };
   }
 });
@@ -97,7 +103,7 @@ import { z as z2 } from "npm:zod@^3.25.76";
 var get_book_default = defineTool2({
   name: "get_book",
   title: "Get book note",
-  description: "Fetch one book from the reading library including its full markdown reading note. Look up by id, or by exact title.",
+  description: "Fetch one book by ID or exact title, including its full markdown reading note and bookcover (cover image URL or null).",
   inputSchema: {
     id: z2.string().trim().optional().describe("Book id (uuid)."),
     title: z2.string().trim().optional().describe("Exact book title, used when no id is given.")
@@ -116,9 +122,10 @@ var get_book_default = defineTool2({
     const { data, error } = await q.maybeSingle();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!data) return { content: [{ type: "text", text: "Book not found." }], isError: true };
+    const book = withBookcover(data);
     return {
-      content: [{ type: "text", text: JSON.stringify(data) }],
-      structuredContent: { book: data }
+      content: [{ type: "text", text: JSON.stringify(book) }],
+      structuredContent: { book }
     };
   }
 });
@@ -177,27 +184,30 @@ var update_book_default = defineTool4({
       return { content: [{ type: "text", text: "No fields to update." }], isError: true };
     }
     const supabase = supabaseForUser(ctx);
-    const { data, error } = await supabase.from("books").update(fields).eq("id", id).select("id,title,author,category,status,tags,read_date,is_hidden");
+    const { data, error } = await supabase.from("books").update(fields).eq("id", id).select("id,title,author,bookcover,category,status,tags,read_date,is_hidden");
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!data || data.length === 0) {
       return { content: [{ type: "text", text: "No book updated \u2014 check the id and your permissions." }], isError: true };
     }
+    const book = withBookcover(data[0]);
     return {
-      content: [{ type: "text", text: JSON.stringify(data[0]) }],
-      structuredContent: { book: data[0] }
+      content: [{ type: "text", text: JSON.stringify(book) }],
+      structuredContent: { book }
     };
   }
 });
 
 // src/lib/mcp/index.ts
 var projectRef = "bdlcjyrhbtbobdkahvus";
+var version = "0.1.2";
 var mcp_default = defineMcp({
   name: "bookreview-sync",
   title: "BookReview Sync",
-  version: "0.1.1",
-  instructions: "Tools for the UGEN \uCC45\uC7A5 reading library. Use `search_books` to find books by title, author, status, or category; `get_book` to read a book's full markdown reading note; `list_categories` for the category list; and `update_book_metadata` to change a book's author, status, category, read date, tags, or visibility.",
+  version,
+  instructions: "Use search_books to find UGEN \uCC45\uC7A5 books by title, author, status, or category. Use get_book for the full markdown reading note. Both return bookcover, the cover image URL or null. Use list_categories for categories and update_book_metadata to change author, status, category, read date, tags, or visibility.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
+    resourceName: `BookReview Sync v${version}`,
     resourceDocumentation: "https://ugenbook.vercel.app/mcp",
     acceptedAudiences: "authenticated"
   }),

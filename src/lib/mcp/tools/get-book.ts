@@ -1,12 +1,13 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { withBookcover } from "../bookcover";
 import { supabaseForUser } from "../supabase";
 
 export default defineTool({
   name: "get_book",
   title: "Get book note",
   description:
-    "Fetch one book from the reading library including its full markdown reading note. Look up by id, or by exact title.",
+    "Fetch one book by ID or exact title, including its full markdown reading note and bookcover (cover image URL or null).",
   inputSchema: {
     id: z.string().trim().optional().describe("Book id (uuid)."),
     title: z.string().trim().optional().describe("Exact book title, used when no id is given."),
@@ -26,9 +27,10 @@ export default defineTool({
     const { data, error } = await q.maybeSingle();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!data) return { content: [{ type: "text", text: "Book not found." }], isError: true };
+    const book = withBookcover(data);
     return {
-      content: [{ type: "text", text: JSON.stringify(data) }],
-      structuredContent: { book: data },
+      content: [{ type: "text", text: JSON.stringify(book) }],
+      structuredContent: { book },
     };
   },
 });

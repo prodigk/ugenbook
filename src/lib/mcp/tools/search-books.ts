@@ -1,12 +1,13 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { withBookcover } from "../bookcover";
 import { supabaseForUser } from "../supabase";
 
 export default defineTool({
   name: "search_books",
   title: "Search books",
   description:
-    "Search the reading library for books by title, author, or tag. Returns metadata (title, author, category, status, read date), not the full note body.",
+    "Search by title or author and filter by status or category. Returns book metadata including bookcover (cover image URL or null). Use get_book for the full reading note.",
   inputSchema: {
     query: z.string().trim().optional().describe("Text matched against title and author."),
     status: z.enum(["작성중", "완료", "대기"]).optional().describe("Filter by writing status."),
@@ -21,7 +22,7 @@ export default defineTool({
     const supabase = supabaseForUser(ctx);
     let q = supabase
       .from("books")
-      .select("id,title,author,category,status,tags,read_date,updated_at,is_hidden")
+      .select("id,title,author,bookcover,category,status,tags,read_date,updated_at,is_hidden")
       .order("updated_at", { ascending: false })
       .limit(Math.min(Math.max(limit ?? 20, 1), 100));
 
@@ -34,9 +35,10 @@ export default defineTool({
 
     const { data, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    const books = data.map(withBookcover);
     return {
-      content: [{ type: "text", text: JSON.stringify(data ?? []) }],
-      structuredContent: { books: data ?? [] },
+      content: [{ type: "text", text: JSON.stringify(books) }],
+      structuredContent: { books },
     };
   },
 });
