@@ -33,6 +33,21 @@ export type Database = {
         }
         Relationships: []
       }
+      book_review_exclusions: {
+        Row: { book_id: string }
+        Insert: { book_id: string }
+        Update: { book_id?: string }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "book_review_exclusions_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: true
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       book_revisions: {
         Row: {
           book_id: string

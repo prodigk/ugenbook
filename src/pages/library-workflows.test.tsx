@@ -7,6 +7,7 @@ import {
   cleanup,
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Book } from "@/types/book";
 import Index from "./Index";
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   } | null,
   deleteBook: vi.fn(),
   updateBook: vi.fn(),
+  setReviewExclusion: vi.fn(),
 }));
 const books: Book[] = [
   {
@@ -82,6 +84,10 @@ vi.mock("@/lib/settingsApi", () => ({
   setMainSortMode: vi.fn(),
 }));
 vi.mock("@/lib/likesApi", () => ({ fetchUserLikes: async () => [] }));
+vi.mock("@/lib/reviewExclusions", () => ({
+  fetchReviewExclusions: async () => new Set(["two"]),
+  setReviewExclusion: mocks.setReviewExclusion,
+}));
 vi.mock("@/lib/revisionsApi", () => ({
   fetchLatestRevisionMap: async () => ({}),
 }));
@@ -104,16 +110,28 @@ beforeEach(() => {
 afterEach(cleanup);
 function showAdmin() {
   return render(
-    <MemoryRouter initialEntries={["/admin"]}>
-      <Routes>
-        <Route path="/admin" element={<Admin />} />
-        <Route path="/login" element={<p>로그인 필요</p>} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/admin"]}>
+        <Routes>
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/login" element={<p>로그인 필요</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
 describe("Library redesign workflows", () => {
+  it("restores an excluded book and excludes another without hiding either", async () => {
+    showAdmin();
+    fireEvent.click(await screen.findByRole("button", { name: "슬픔의 발견 외부 검토 제외 해제" }));
+    await screen.findByRole("button", { name: "슬픔의 발견 외부 검토 제외" });
+    fireEvent.click(screen.getByRole("button", { name: "사고외주 외부 검토 제외" }));
+    await screen.findByRole("button", { name: "사고외주 외부 검토 제외 해제" });
+    expect(mocks.setReviewExclusion.mock.calls).toEqual([["two", false], ["one", true]]);
+    expect(mocks.updateBook).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "등록된 도서 (2권)" })).toBeVisible();
+  });
   it("clears combined search, category and status filters in one action", async () => {
     render(
       <MemoryRouter initialEntries={["/?q=사고&category=인문&status=완료"]}>

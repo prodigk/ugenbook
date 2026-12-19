@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Link } from "react-router-dom";
 import { FavoriteButton } from "@/components/FavoriteButton";
+import { ReviewExclusionButton } from "@/components/ReviewExclusionButton";
 import type { Book } from "@/types/book";
 import { Badge } from "@/components/ui/badge";
 interface BookCardProps {
@@ -21,6 +22,7 @@ export const BookCard = memo(function BookCard({
 
   return (
     <article className="group block book-card relative">
+      <ReviewExclusionButton book={book} placement="cover" />
       <FavoriteButton bookId={book.id} title={book.title} compact />
       <Link to={`/book/${book.id}`} className="block">
         <div className="book-card-inner">

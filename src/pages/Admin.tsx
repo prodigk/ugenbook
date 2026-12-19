@@ -46,6 +46,7 @@ import {
 } from "@/lib/bookApi";
 import { supabase } from "@/integrations/supabase/client";
 import { BookTagEditor } from "@/components/BookTagEditor";
+import { ReviewExclusionButton } from "@/components/ReviewExclusionButton";
 import { CategoryManager } from "@/components/CategoryManager";
 import { MainSortModeManager } from "@/components/MainSortModeManager";
 import { downloadBooksAsZip } from "@/lib/bookExport";
@@ -652,6 +653,7 @@ function PaginatedBookList({
                   />
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  <ReviewExclusionButton book={book} placement="admin" />
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button

@@ -7,6 +7,7 @@ import { BlogExportButtons } from "@/components/BlogExportButtons";
 import { BookReadingControls } from "@/components/BookReadingControls";
 import { ReadingAside } from "@/components/ReadingAside";
 import { BookDetailSkeleton } from "@/components/skeletons/BookDetailSkeleton";
+import { ReviewExclusionButton } from "@/components/ReviewExclusionButton";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { BookActions } from "@/components/BookActions";
 import { Badge } from "@/components/ui/badge";
@@ -139,6 +140,7 @@ const BookDetail = () => {
             <div className="detail-heading">
               <h1 className="detail-title">{book.title}</h1>
               <div className="detail-heading-actions">
+                <ReviewExclusionButton book={book} placement="detail" />
                 <FavoriteButton bookId={book.id} title={book.title} subtle />
                 <BookActions
                   book={book}
