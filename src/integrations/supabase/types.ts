@@ -34,10 +34,16 @@ export type Database = {
         Relationships: []
       }
       book_review_exclusions: {
-        Row: { book_id: string }
-        Insert: { book_id: string }
-        Update: { book_id?: string }
+        Row: {
+          book_id: string
+        }
         ComputedFields: never
+        Insert: {
+          book_id: string
+        }
+        Update: {
+          book_id?: string
+        }
         Relationships: [
           {
             foreignKeyName: "book_review_exclusions_book_id_fkey"
