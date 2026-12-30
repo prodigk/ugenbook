@@ -89,6 +89,7 @@ export type Database = {
           id: string
           is_hidden: boolean
           markdown: string
+          publication_date: string | null
           read_date: string | null
           status: string
           tags: string[] | null
@@ -106,6 +107,7 @@ export type Database = {
           id?: string
           is_hidden?: boolean
           markdown?: string
+          publication_date?: string | null
           read_date?: string | null
           status?: string
           tags?: string[] | null
@@ -122,6 +124,7 @@ export type Database = {
           id?: string
           is_hidden?: boolean
           markdown?: string
+          publication_date?: string | null
           read_date?: string | null
           status?: string
           tags?: string[] | null
