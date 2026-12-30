@@ -25,6 +25,7 @@ export interface Book {
   createdAt: string;
   updatedAt: string;
   readDate?: string;
+  publicationDate?: string;
   isHidden?: boolean;
 }
 
@@ -36,4 +37,4 @@ export interface PublishRecord {
   publishUrl?: string;
 }
 
-export type SortOption = "newest" | "author" | "title" | "dateGroup";
+export type SortOption = "newest" | "author" | "title" | "dateGroup" | "publicationDesc" | "publicationAsc";

@@ -22,6 +22,7 @@ const initial: Book = {
   category: "인문",
   status: "작성중",
   readDate: "2026-01-31",
+  publicationDate: "1995-07-23",
   markdown: "",
   fileName: "old.md",
   createdAt: "2026-01-01",
@@ -104,6 +105,9 @@ it("clears a date only when the user saves", async () => {
 });
 it("shows visitors plain metadata without edit controls", () => {
   render(<Example canEdit={false} />);
+  expect(screen.getByText("발행일")).toBeVisible();
+  expect(screen.getByText("1995. 7. 23.")).toHaveAttribute("datetime", "1995-07-23");
+  expect(screen.getByText("2026. 1. 31.")).toBeVisible();
   expect(screen.getByText("작성중")).toBeVisible();
   expect(
     screen.queryByRole("combobox", { name: "기록 상태" }),

@@ -47,6 +47,14 @@ export const BookCard = memo(function BookCard({
             </div>
             <h3 className="book-card-title">{book.title}</h3>
             <p className="book-card-author">{book.author}</p>
+            {book.publicationDate && (
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                발행일{" "}
+                <time dateTime={book.publicationDate}>
+                  {new Date(book.publicationDate + "T00:00:00").toLocaleDateString("ko-KR")}
+                </time>
+              </p>
+            )}
             <div className="mt-2 flex flex-wrap gap-1">
               <Badge variant="secondary" className="text-xs font-normal">
                 {book.category}

@@ -7,7 +7,7 @@ export default defineTool({
   name: "get_book",
   title: "Get book note",
   description:
-    "Fetch one book by ID or exact title, including its full markdown reading note and bookcover (cover image URL or null).",
+    "Fetch one book by ID or exact title, including its full markdown reading note, publication_date (YYYY-MM-DD or null) and bookcover (cover image URL or null).",
   inputSchema: {
     id: z.string().trim().optional().describe("Book id (uuid)."),
     title: z.string().trim().optional().describe("Exact book title, used when no id is given."),

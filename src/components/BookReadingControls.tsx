@@ -221,6 +221,14 @@ export function BookReadingControls({
             </span>
           )}
         </div>
+        {book.publicationDate && (
+          <div className="detail-date-item">
+            <span className="detail-date-label">발행일</span>
+            <time dateTime={book.publicationDate}>
+              {new Date(book.publicationDate + "T00:00:00").toLocaleDateString("ko-KR")}
+            </time>
+          </div>
+        )}
         <div className="detail-date-item">
           <span className="detail-date-label">최종 수정</span>
           <time dateTime={book.updatedAt}>

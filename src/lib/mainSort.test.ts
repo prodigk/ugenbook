@@ -20,6 +20,19 @@ const makeBook = (overrides: Partial<Book> & { id: string }): Book => ({
 });
 
 describe("sortBooksForMain", () => {
+  it("발행일 양방향 정렬은 상태와 읽은 날짜에 관계없이 미입력 도서를 뒤에 둔다", () => {
+    const books = [
+      makeBook({ id: "unknown", status: "작성중", readDate: "2026-12-01" }),
+      makeBook({ id: "old", publicationDate: "1950-01-01", readDate: "2025-12-01" }),
+      makeBook({ id: "new", publicationDate: "2024-02-29" }),
+      makeBook({ id: "same", publicationDate: "2024-02-29" }),
+    ];
+    expect(sortBooksForMain(books, "status_read_date", "publicationDesc").map(b => b.id))
+      .toEqual(["new", "same", "old", "unknown"]);
+    expect(sortBooksForMain(books, "updated", "publicationAsc").map(b => b.id))
+      .toEqual(["old", "new", "same", "unknown"]);
+  });
+
   describe('mode: "read_date"', () => {
     it("정렬: 읽은 날짜 내림차순 (최신이 먼저)", () => {
       const books = [

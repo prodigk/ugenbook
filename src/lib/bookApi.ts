@@ -18,6 +18,7 @@ type DbBook = {
   updated_at: string;
   is_hidden: boolean;
   read_date: string | null;
+  publication_date: string | null;
 };
 
 function dbToBook(row: DbBook): Book {
@@ -35,6 +36,7 @@ function dbToBook(row: DbBook): Book {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     readDate: row.read_date || undefined,
+    publicationDate: row.publication_date || undefined,
     isHidden: row.is_hidden,
   };
 }
@@ -179,6 +181,7 @@ export async function updateBookFields(
     author?: string;
     is_hidden?: boolean;
     read_date?: string | null;
+    publication_date?: string | null;
   },
 ): Promise<void> {
   const { error } = await supabase

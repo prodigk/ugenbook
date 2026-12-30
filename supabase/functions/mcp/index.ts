@@ -67,20 +67,31 @@ function supabaseForUser(ctx) {
 var search_books_default = defineTool({
   name: "search_books",
   title: "Search books",
-  description: "Search by title or author and filter by status or category. Returns book metadata including bookcover (cover image URL or null). Use get_book for the full reading note.",
+  description: "Search by title or author and filter by status, category or missing publication date. Returns metadata including bookcover (cover URL or null) and publication_date (YYYY-MM-DD or null). Use get_book for the full reading note.",
   inputSchema: {
     query: z.string().trim().optional().describe("Text matched against title and author."),
     status: z.enum(["\uC791\uC131\uC911", "\uC644\uB8CC", "\uB300\uAE30"]).optional().describe("Filter by writing status."),
     category: z.string().trim().optional().describe("Filter by category name."),
+    missing_publication_date: z.boolean().optional().describe("If true, return only books without a publication date, ordered by id."),
+    after_id: z.string().uuid().optional().describe("With missing_publication_date=true, continue after the previous page's last book id, even if dates were filled in."),
     limit: z.number().int().optional().describe("Max rows to return (default 20, max 100).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ query, status, category, limit }, ctx) => {
+  handler: async ({ query, status, category, missing_publication_date, after_id, limit }, ctx) => {
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
+    if (after_id && !missing_publication_date) {
+      return { content: [{ type: "text", text: "after_id requires missing_publication_date=true." }], isError: true };
+    }
     const supabase = supabaseForUser(ctx);
-    let q = supabase.from("books").select("id,title,author,bookcover,category,status,tags,read_date,updated_at,is_hidden").order("updated_at", { ascending: false }).limit(Math.min(Math.max(limit ?? 20, 1), 100));
+    let q = supabase.from("books").select("id,title,author,bookcover,category,status,tags,read_date,publication_date,updated_at,is_hidden").limit(Math.min(Math.max(limit ?? 20, 1), 100));
+    if (missing_publication_date) {
+      q = q.is("publication_date", null).order("id");
+      if (after_id) q = q.gt("id", after_id);
+    } else {
+      q = q.order("updated_at", { ascending: false });
+    }
     if (status) q = q.eq("status", status);
     if (category) q = q.eq("category", category);
     if (query) {
@@ -103,7 +114,7 @@ import { z as z2 } from "npm:zod@^3.25.76";
 var get_book_default = defineTool2({
   name: "get_book",
   title: "Get book note",
-  description: "Fetch one book by ID or exact title, including its full markdown reading note and bookcover (cover image URL or null).",
+  description: "Fetch one book by ID or exact title, including its full markdown reading note, publication_date (YYYY-MM-DD or null) and bookcover (cover image URL or null).",
   inputSchema: {
     id: z2.string().trim().optional().describe("Book id (uuid)."),
     title: z2.string().trim().optional().describe("Exact book title, used when no id is given.")
@@ -158,18 +169,20 @@ import { z as z3 } from "npm:zod@^3.25.76";
 var update_book_default = defineTool4({
   name: "update_book_metadata",
   title: "Update book metadata",
-  description: "Update metadata for one book in the reading library: author, status, category, read date, tags, or visibility. Only the library owner can do this.",
+  description: "Update one book's author, status, category, read date, publication date, tags, or visibility. Only supplied fields change. Only the library owner can do this.",
   inputSchema: {
     id: z3.string().trim().describe("Book id (uuid)."),
     author: z3.string().trim().min(1).optional().describe("New author name."),
     status: z3.enum(["\uC791\uC131\uC911", "\uC644\uB8CC", "\uB300\uAE30"]).optional().describe("New writing status."),
     category: z3.string().trim().optional().describe("New category name."),
     read_date: z3.string().trim().optional().describe("Read date as YYYY-MM-DD."),
+    publication_date: z3.string().date().nullable().optional().describe("Publication date of this edition as YYYY-MM-DD. Omit if unknown, send null to clear."),
+    only_if_missing: z3.boolean().optional().describe("For backfills, set true to save only a publication_date and only if it is still missing."),
     tags: z3.array(z3.string()).optional().describe("Replacement tag list."),
     is_hidden: z3.boolean().optional().describe("Hide the book from the public library.")
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async ({ id, author, status, category, read_date, tags, is_hidden }, ctx) => {
+  handler: async ({ id, author, status, category, read_date, publication_date, only_if_missing, tags, is_hidden }, ctx) => {
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
@@ -178,16 +191,23 @@ var update_book_default = defineTool4({
     if (status !== void 0) fields.status = status;
     if (category !== void 0) fields.category = category.normalize("NFC");
     if (read_date !== void 0) fields.read_date = read_date;
+    if (publication_date !== void 0) fields.publication_date = publication_date;
     if (tags !== void 0) fields.tags = tags.map((t) => t.normalize("NFC"));
     if (is_hidden !== void 0) fields.is_hidden = is_hidden;
+    if (only_if_missing && (!publication_date || Object.keys(fields).length !== 1)) {
+      return { content: [{ type: "text", text: "With only_if_missing, provide only id and a non-null publication_date." }], isError: true };
+    }
     if (Object.keys(fields).length === 0) {
       return { content: [{ type: "text", text: "No fields to update." }], isError: true };
     }
     const supabase = supabaseForUser(ctx);
-    const { data, error } = await supabase.from("books").update(fields).eq("id", id).select("id,title,author,bookcover,category,status,tags,read_date,is_hidden");
+    let update = supabase.from("books").update(fields).eq("id", id);
+    if (only_if_missing) update = update.is("publication_date", null);
+    const { data, error } = await update.select("id,title,author,bookcover,category,status,tags,read_date,publication_date,is_hidden");
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!data || data.length === 0) {
-      return { content: [{ type: "text", text: "No book updated \u2014 check the id and your permissions." }], isError: true };
+      const reason = only_if_missing ? "The date may already be set. " : "";
+      return { content: [{ type: "text", text: `No book updated. ${reason}Check the id and your permissions.` }], isError: true };
     }
     const book = withBookcover(data[0]);
     return {
@@ -199,12 +219,12 @@ var update_book_default = defineTool4({
 
 // src/lib/mcp/index.ts
 var projectRef = "bdlcjyrhbtbobdkahvus";
-var version = "0.1.2";
+var version = "0.1.3";
 var mcp_default = defineMcp({
   name: "bookreview-sync",
   title: "BookReview Sync",
   version,
-  instructions: "Use search_books to find UGEN \uCC45\uC7A5 books by title, author, status, or category. Use get_book for the full markdown reading note. Both return bookcover, the cover image URL or null. Use list_categories for categories and update_book_metadata to change author, status, category, read date, tags, or visibility.",
+  instructions: "Use search_books to find UGEN \uCC45\uC7A5 books and get_book for the full markdown reading note. Both return bookcover and publication_date. Use list_categories for categories and update_book_metadata for metadata edits. To fill missing dates, search with missing_publication_date=true, then update by id with only_if_missing=true and the verified edition's publication_date (YYYY-MM-DD). Skip uncertain dates. Continue with after_id set to the last id returned, including skipped books. Keep read_date separate.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     resourceName: `BookReview Sync v${version}`,

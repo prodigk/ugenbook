@@ -33,6 +33,7 @@ const books: Book[] = [
     status: "완료",
     markdown: "기록",
     fileName: "one.md",
+    publicationDate: "2024-05-19",
     createdAt: "2026-10-01",
     updatedAt: "2026-10-01",
   },
@@ -46,6 +47,7 @@ const books: Book[] = [
     status: "작성중",
     markdown: "기록",
     fileName: "two.md",
+    publicationDate: "1990-11-12",
     createdAt: "2026-10-02",
     updatedAt: "2026-10-02",
   },
@@ -122,6 +124,20 @@ function showAdmin() {
 }
 
 describe("Library redesign workflows", () => {
+  it("opens a shared publication sort and switches direction", async () => {
+    render(
+      <MemoryRouter initialEntries={["/?sort=publicationDesc"]}>
+        <Index />
+      </MemoryRouter>,
+    );
+    const sort = await screen.findByRole("combobox", { name: "도서 정렬" });
+    expect(sort).toHaveDisplayValue("발행일 최신순");
+    expect(screen.getAllByRole("link")[0]).toHaveTextContent("사고외주");
+    fireEvent.change(sort, { target: { value: "publicationAsc" } });
+    expect(sort).toHaveDisplayValue("발행일 오래된순");
+    expect(screen.getAllByRole("link")[0]).toHaveTextContent("슬픔의 발견");
+  });
+
   it("restores an excluded book and excludes another without hiding either", async () => {
     showAdmin();
     fireEvent.click(await screen.findByRole("button", { name: "슬픔의 발견 외부 검토 제외 해제" }));

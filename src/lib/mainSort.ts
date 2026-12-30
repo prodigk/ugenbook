@@ -20,6 +20,13 @@ export function sortBooksForMain(
         return a.title.localeCompare(b.title, "ko");
       case "author":
         return a.author.localeCompare(b.author, "ko");
+      case "publicationDesc":
+      case "publicationAsc": {
+        if (!a.publicationDate) return b.publicationDate ? 1 : 0;
+        if (!b.publicationDate) return -1;
+        const order = a.publicationDate.localeCompare(b.publicationDate);
+        return sortOption === "publicationAsc" ? order : -order;
+      }
       case "newest":
       default:
         if (mainSortMode === "read_date") return readTime(b) - readTime(a);

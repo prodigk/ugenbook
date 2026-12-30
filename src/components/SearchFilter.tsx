@@ -133,6 +133,8 @@ export function SearchFilter({
             onChange={(e) => onSortChange(e.target.value as SortOption)}
           >
             <option value="newest">최신순</option>
+            <option value="publicationDesc">발행일 최신순</option>
+            <option value="publicationAsc">발행일 오래된순</option>
             <option value="title">제목순</option>
             <option value="author">저자순</option>
             <option value="dateGroup">연/월별</option>

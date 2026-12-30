@@ -44,12 +44,10 @@ interface ToolDoc {
 const TOOL_DOCS: Record<string, ToolDoc> = {
   search_books: {
     name: "search_books",
-    summary: "제목·저자로 검색하고 상태와 카테고리로 필터링합니다. 각 책의 표지 이미지 주소를 함께 반환합니다.",
-    prompt: '"내 책장에서 작성 중인 책 5권의 제목과 표지 이미지 주소를 알려줘"',
+    summary: "제목·저자·상태·카테고리로 검색합니다. missing_publication_date를 true로 설정하면 발행일이 없는 책만 ID순으로 반환합니다. 다음 페이지는 직전 결과의 마지막 ID를 after_id에 넣어 조회하세요.",
+    prompt: '"발행일이 없는 책 5권의 제목과 저자, 표지 이미지 주소를 알려줘"',
     input: `{
-  "query": "집중력",
-  "status": "작성중",
-  "category": "자기계발",
+  "missing_publication_date": true,
   "limit": 5
 }`,
     output: `{
@@ -63,6 +61,7 @@ const TOOL_DOCS: Record<string, ToolDoc> = {
       "status": "작성중",
       "tags": ["집중", "몰입"],
       "read_date": "2025-04-12",
+      "publication_date": null,
       "updated_at": "2026-08-02T11:20:31.442Z",
       "is_hidden": false
     }
@@ -87,6 +86,7 @@ const TOOL_DOCS: Record<string, ToolDoc> = {
     "status": "작성중",
     "tags": ["집중", "몰입"],
     "read_date": "2025-04-12",
+    "publication_date": null,
     "markdown": "---\\nDate: 2025-04-12\\n---\\n\\n## 핵심 요약 …",
     "file_name": "도둑맞은 집중력.md",
     "is_hidden": false
@@ -108,22 +108,24 @@ const TOOL_DOCS: Record<string, ToolDoc> = {
   update_book_metadata: {
     name: "update_book_metadata",
     summary:
-      "책의 저자·상태·카테고리·읽은 날짜·태그·숨김 여부를 수정합니다. id는 필수이고, 보낸 항목만 변경됩니다. 관리자 계정으로 연결했을 때만 성공합니다.",
-    prompt: '"\'도둑맞은 집중력\'의 저자가 미상이면 요한 하리로 수정해줘"',
+      "관리자가 ID로 책의 저자·상태·카테고리·읽은 날짜·발행일·태그·숨김 여부를 수정합니다. 보낸 항목만 변경됩니다. only_if_missing을 true로 지정하면 발행일이 비어 있을 때만 발행일 하나를 입력할 수 있습니다.",
+    prompt: '"제목·저자·표지로 같은 판본인지 확인하고, 발행일이 비어 있는 책에만 확인된 날짜를 입력해 줘."',
     input: `{
-  "id": "0f2c1a4e-…",
-  "author": "요한 하리"
+  "id": "00000000-0000-4000-8000-000000000001",
+  "publication_date": "2024-02-29",
+  "only_if_missing": true
 }`,
     output: `{
   "book": {
-    "id": "0f2c…",
-    "title": "도둑맞은 집중력",
-    "author": "요한 하리",
-    "bookcover": "https://shopping-phinf.pstatic.net/main_3957788/39577887620.20240628131317.jpg",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "title": "예시 도서",
+    "author": "예시 저자",
+    "bookcover": null,
     "category": "자기계발",
     "status": "완료",
     "tags": ["집중", "몰입"],
     "read_date": "2026-08-10",
+    "publication_date": "2024-02-29",
     "is_hidden": false
   }
 }`,
@@ -186,7 +188,7 @@ export default function McpDocs() {
             const doc = TOOL_DOCS[tool.name];
             const props = (tool.inputSchema?.properties ?? {}) as Record<
               string,
-              { type?: string; description?: string; enum?: string[] }
+              { type?: string; description?: string; enum?: string[]; anyOf?: { type: string }[] }
             >;
             const required = ((tool.inputSchema as { required?: string[] })?.required ?? []) as string[];
             const annotations = (tool.annotations ?? {}) as Record<string, boolean>;
@@ -227,7 +229,7 @@ export default function McpDocs() {
                               <tr key={key} className="border-b last:border-0 align-top">
                                 <td className="py-1.5 pr-3 font-mono">{key}</td>
                                 <td className="py-1.5 pr-3 font-mono text-muted-foreground">
-                                  {schema.enum ? schema.enum.join(" | ") : schema.type}
+                                  {schema.enum?.join(" | ") ?? schema.anyOf?.map((s) => s.type).join(" | ") ?? schema.type}
                                 </td>
                                 <td className="py-1.5 pr-3 text-muted-foreground">
                                   {required.includes(key) ? "필수" : "선택"}
@@ -275,6 +277,7 @@ export default function McpDocs() {
               사유가 텍스트로 반환됩니다 (예: 권한 없음, 책을 찾을 수 없음).
             </li>
             <li><code>bookcover</code>는 표지 이미지 URL입니다. 등록된 표지가 없으면 <code>null</code>을 반환합니다.</li>
+            <li>발행일은 해당 판본의 <code>publication_date</code>에 YYYY-MM-DD 형식으로 저장합니다. 읽은 날짜는 <code>read_date</code>입니다. 기존 발행일을 수정하거나 지울 때는 <code>only_if_missing</code>을 생략하고 새 날짜 또는 <code>null</code>을 보내세요.</li>
             <li>한글 검색어와 태그는 자동으로 NFC로 정규화되어 처리됩니다.</li>
             <li>관리자가 표지나 상세 화면에서 외부 검토 제외를 누르면 책장에서는 계속 볼 수 있지만, MCP에서는 관리자도 해당 도서를 검색하거나 ID·제목으로 조회할 수 없습니다.</li>
             <li>검토 대상인 숨김 도서는 관리자 계정으로 연결했을 때만 조회됩니다.</li>
